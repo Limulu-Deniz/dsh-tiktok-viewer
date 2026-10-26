@@ -1,0 +1,56 @@
+{
+  "name": "dsh-tiktok-viewer",
+  "version": "0.1.0",
+  "description": "给 DSH 养一条会刷抖音 / TikTok 的鱼：按作息自己醒来、看懂视频、写两本日记，把你会感兴趣的私信给你或在评论区 @ 你。",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "douyin",
+    "tiktok",
+    "agent",
+    "diary"
+  ],
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "driver",
+    "prompts",
+    "tools",
+    "cordis.patch.yml",
+    "README.md",
+    "AGENTS.md",
+    "NOTICE.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [],
+      "platform": "web"
+    }
+  },
+  "dependencies": {
+    "playwright-core": "^1.50.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/limulu-deniz/dsh-tiktok-viewer.git"
+  }
+}
