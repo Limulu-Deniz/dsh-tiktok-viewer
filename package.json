@@ -22,7 +22,6 @@
   "files": [
     "lib",
     "driver",
-    "prompts",
     "tools",
     "cordis.patch.yml",
     "README.md",
