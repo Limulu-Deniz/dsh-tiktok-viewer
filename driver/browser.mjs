@@ -37,6 +37,7 @@ export function launchPlan(cfg) {
 export function createBrowser({ profileDir, browserCfg, locale = 'zh-CN', loadPw = loadPlaywright, log = () => {}, idleMs = IDLE_CLOSE_MS } = {}) {
   // browserCfg 可以是对象，也可以是函数（每次现取——设置页改了就立刻生效，不用重启驱动）
   const cfgNow = () => (typeof browserCfg === 'function' ? browserCfg() : browserCfg)
+  const localeNow = () => (typeof locale === 'function' ? locale() : locale)
   let context = null
   let launchedHeadless = null // 启动时请求的模式；用它判断要不要重启，而不是"实际有没有头"
   let idleTimer = null
@@ -57,7 +58,7 @@ export function createBrowser({ profileDir, browserCfg, locale = 'zh-CN', loadPw
           ...step.opts,
           headless,
           viewport: { width: 1100, height: 900 },
-          locale,
+          locale: localeNow(),
           args: ['--mute-audio'], // 视频自动播放别出声
         })
         log(`浏览器已启动（${step.label}，${headless ? '无头' : '有头'}）`)
