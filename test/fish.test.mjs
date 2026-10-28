@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  newFish, normalizeFish, stageOf, nextStage, gain, react, applyLearned, hungerOf,
-  silenceDays, silenceBand, sharesAllowed, view, XP,
+  newFish, normalizeFish, gain, react, applyLearned,
+  silenceDays, silenceBand, sharesAllowed, view,
 } from '../lib/fish.mjs'
 import { tokensOf, phraseHits, scoreVideo, rankCandidates } from '../lib/prefs.mjs'
 import { appendDiary, readDiary } from '../lib/diary.mjs'
@@ -13,37 +13,27 @@ const SHARE = { silentAfterDays: 3, silentStopDays: 7 }
 
 /* ───────── 鱼：成长与反应 ───────── */
 
-test('成长阶段：按经验阈值升级，并给出离下一阶段还差多少', () => {
-  assert.equal(stageOf(0).label, '鱼苗')
-  assert.equal(stageOf(29).label, '鱼苗')
-  assert.equal(stageOf(30).label, '小鱼')
-  assert.equal(stageOf(120).label, '大肥鱼')
-  assert.equal(stageOf(9999).label, '鲸鱼')
-  assert.deepEqual({ l: nextStage(10).label, n: nextStage(10).need }, { l: '小鱼', n: 20 })
-  assert.equal(nextStage(500), null)
-})
-
-test('事件：加经验、加计数；醒来类事件记下时间；未知事件不动', () => {
+test('事件：只加计数（没有经验值）；醒来类事件记下时间；未知事件不动', () => {
   const t = at(2026, 10, 26, 21)
-  let f = newFish('阿鱼', t)
+  let f = newFish(t)
   f = gain(f, 'wake', t)
   f = gain(f, 'share', t)
-  assert.equal(f.xp, XP.wake + XP.share)
+  assert.equal('xp' in f, false)
   assert.equal(f.counters.wakes, 1)
   assert.equal(f.counters.shares, 1)
   assert.equal(f.lastWakeAt, new Date(t).toISOString())
   assert.equal(gain(f, 'fly-away', t), f)
 })
 
-test('反应：👍 加经验并强化标签；👎 削弱标签但也算长大；聊天不改偏好', () => {
+test('反应：👍 强化标签；👎 削弱标签；聊天不改偏好', () => {
   const t = at(2026, 10, 26, 21)
-  let f = newFish('阿鱼', t)
+  let f = newFish(t)
   f = react(f, { kind: 'like', tags: ['猫咪', '修理'], now: t })
-  assert.equal(f.xp, XP.like)
+  assert.equal(f.counters.likes, 1)
   assert.deepEqual(f.learned, { 猫咪: 1, 修理: 1 })
   f = react(f, { kind: 'dislike', tags: ['猫咪'], now: t })
   assert.equal(f.learned.猫咪, -0.5)
-  assert.equal(f.xp, XP.like + XP.dislike)
+  assert.equal(f.counters.dislikes, 1)
   const chatted = react(f, { kind: 'chat', tags: ['猫咪'], now: t })
   assert.deepEqual(chatted.learned, f.learned)
   assert.equal(chatted.lastReactionAt, new Date(t).toISOString())
@@ -67,34 +57,27 @@ test('标签归一：大小写、空白不影响', () => {
   assert.deepEqual(applyLearned({ cat: 1 }, ['CAT'], 1), { cat: 2 })
 })
 
-test('损坏 / 缺字段的鱼状态会被补全而不是崩溃', () => {
-  assert.equal(normalizeFish(null).name, '小鱼')
-  const f = normalizeFish({ xp: 50, counters: { wakes: 3 }, learned: 'oops' }, '阿鱼')
-  assert.equal(f.xp, 50)
+test('损坏 / 缺字段的状态会被补全而不是崩溃；旧版本留下的养成数值被丢掉', () => {
+  assert.deepEqual(normalizeFish(null).counters, newFish().counters)
+  const f = normalizeFish({ xp: 50, name: '阿鱼', counters: { wakes: 3 }, learned: 'oops' })
+  assert.equal(f.counters.wakes, 3)
   assert.equal(f.counters.shares, 0)
   assert.deepEqual(f.learned, {})
-})
-
-test('饥饿度：只是心情，按多久没出去游算', () => {
-  const t = at(2026, 10, 26, 21)
-  assert.equal(hungerOf(newFish('x', t), t).level, 'hungry') // 从没出去过
-  const f = gain(newFish('x', t), 'wake', t)
-  assert.equal(hungerOf(f, t + 5 * 3_600_000).level, 'full')
-  assert.equal(hungerOf(f, t + 20 * 3_600_000).level, 'peckish')
-  assert.equal(hungerOf(f, t + 40 * 3_600_000).level, 'hungry')
+  assert.equal('xp' in f, false)
+  assert.equal('name' in f, false)
 })
 
 /* ───────── 沉默衰减（代码强制的额度） ───────── */
 
 test('沉默：从没有任何反应也没分享过 → 0 天、normal', () => {
-  const f = newFish('x', at(2026, 10, 1))
+  const f = newFish(at(2026, 10, 1))
   assert.deepEqual(silenceBand(f, SHARE, null, at(2026, 10, 26)).band, 'normal')
   assert.equal(silenceDays(f, null, at(2026, 10, 26)), 0)
 })
 
 test('沉默：从第一次分享起算；有反应就以最近一次反应为准', () => {
   const now = at(2026, 10, 26, 12)
-  const f = newFish('x', now - 30 * DAY)
+  const f = newFish(now - 30 * DAY)
   assert.equal(silenceDays(f, new Date(now - 4 * DAY).toISOString(), now), 4)
   const reacted = { ...f, lastReactionAt: new Date(now - DAY).toISOString() }
   assert.equal(silenceDays(reacted, new Date(now - 10 * DAY).toISOString(), now), 1)
@@ -103,7 +86,7 @@ test('沉默：从第一次分享起算；有反应就以最近一次反应为�
 test('沉默：3 天起 quiet，7 天起 faint；回来一次就恢复', () => {
   const now = at(2026, 10, 26, 12)
   const first = new Date(now - 30 * DAY).toISOString()
-  const base = newFish('x', now - 60 * DAY)
+  const base = newFish(now - 60 * DAY)
   const band = (days) => silenceBand({ ...base, lastReactionAt: new Date(now - days * DAY).toISOString() }, SHARE, first, now).band
   assert.equal(band(2), 'normal')
   assert.equal(band(3), 'quiet')
@@ -114,7 +97,7 @@ test('沉默：3 天起 quiet，7 天起 faint；回来一次就恢复', () => {
 
 test('沉默：问过一次"在忙吗"后不再问，直到他有新反应', () => {
   const now = at(2026, 10, 26, 12)
-  const base = { ...newFish('x', now - 60 * DAY), lastReactionAt: new Date(now - 5 * DAY).toISOString() }
+  const base = { ...newFish(now - 60 * DAY), lastReactionAt: new Date(now - 5 * DAY).toISOString() }
   assert.equal(silenceBand(base, SHARE, null, now).asked, false)
   const asked = { ...base, askedAt: new Date(now - 2 * DAY).toISOString() }
   assert.equal(silenceBand(asked, SHARE, null, now).asked, true)
@@ -129,15 +112,17 @@ test('额度随沉默档位衰减：normal 全额、quiet 最多 1、faint 为 0
   assert.equal(sharesAllowed('faint', 3), 0)
 })
 
-test('界面快照：心情随档位变化，沉默优先于饥饿', () => {
+test('界面快照：沉默档位 + 计数 + 学到的偏好（没有成长阶段 / 心情）', () => {
   const now = at(2026, 10, 26, 12)
-  const base = gain(newFish('阿鱼', now - 10 * DAY), 'wake', now - 100 * 3_600_000)
-  assert.equal(view(base, SHARE, null, now).mood, 'hungry')
-  const lonely = { ...base, lastReactionAt: new Date(now - 9 * DAY).toISOString() }
-  assert.equal(view(lonely, SHARE, null, now).mood, 'lonely')
+  const base = gain(newFish(now - 10 * DAY), 'wake', now - 100 * 3_600_000)
   const v = view({ ...base, learned: { 猫: 3, 狗: -2 } }, SHARE, null, now)
+  assert.equal(v.silence.band, 'normal')
+  assert.equal(v.counters.wakes, 1)
+  assert.equal(v.ageDays, 10)
   assert.equal(v.learnedTop[0][0], '猫')
-  assert.equal(v.stage.label, '鱼苗')
+  for (const gone of ['xp', 'stage', 'mood', 'hunger', 'next', 'name']) assert.equal(gone in v, false, gone)
+  const lonely = { ...base, lastReactionAt: new Date(now - 9 * DAY).toISOString() }
+  assert.equal(view(lonely, SHARE, null, now).silence.band, 'faint')
 })
 
 /* ───────── 偏好打分 ───────── */

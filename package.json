@@ -1,7 +1,7 @@
 {
   "name": "dsh-tiktok-viewer",
-  "version": "0.1.0",
-  "description": "给 DSH 养一条会刷抖音 / TikTok 的鱼：按作息自己醒来、看懂视频、写两本日记，把你会感兴趣的私信给你或在评论区 @ 你。",
+  "version": "0.2.0",
+  "description": "给 DSH 里的 DeepSeek 养出刷抖音 / TikTok 的日子：按作息自己醒来、看懂视频、写两本日记，把你会感兴趣的私信给你或在评论区 @ 你。已装 dsh-bili-whale 时并进它的「养鱼」设置页。",
   "keywords": [
     "dsh",
     "dsh-plugin",

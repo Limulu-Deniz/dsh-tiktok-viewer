@@ -93,7 +93,7 @@ test('status：登录 + 未暂停 → ready；带上额度、通道、试运行�
   assert.equal(r.share.dryRun, true)
   assert.equal(r.share.allowedToday, 3)
   assert.equal(r.silence.band, 'normal')
-  assert.equal(r.fish.name, '阿鱼')
+  assert.equal('fish' in r, false, '状态里不再有养成信息')
 })
 
 test('status：没登录 → 不 ready 并给出怎么办；暂停 / 需要人工处理 → 不 ready 并说明原因', async (t) => {
@@ -124,7 +124,7 @@ test('status：驱动起不来 → ok:false 并带原因，不抛错', async (t)
 test('status：沉默衰减反映到今日额度（quiet → 1，faint → 0）', async (t) => {
   const { impl, rpc } = setup(t)
   rpc.call = async (m) => (m === 'whoami' ? { ok: true, loggedIn: true } : { paused: false, read: { day: 0, dayMax: 1 }, write: { day: 0, dayMax: 1 } })
-  const fish = react(newFish('阿鱼', NOW - 30 * DAY), { kind: 'chat', now: NOW - 5 * DAY })
+  const fish = react(newFish(NOW - 30 * DAY), { kind: 'chat', now: NOW - 5 * DAY })
   saveFish(fish)
   assert.equal((await impl.invoke('tt_status', {}, FISH)).share.allowedToday, 1)
   saveFish({ ...fish, lastReactionAt: new Date(NOW - 9 * DAY).toISOString() })
@@ -135,7 +135,7 @@ test('status：沉默衰减反映到今日额度（quiet → 1，faint → 0）'
 
 test('prefs：偏好 + 学到的（正 / 负）', async (t) => {
   const { impl } = setup(t, { cfg: base({ preferences: { like: ['猫咪'], dislike: ['带货'], keywords: ['台灯'] } }) })
-  saveFish({ ...newFish('阿鱼', NOW), learned: { 修理: 3, 美食: -2, 猫: 1 } })
+  saveFish({ ...newFish(NOW), learned: { 修理: 3, 美食: -2, 猫: 1 } })
   const r = await impl.invoke('fish_prefs', {}, FISH)
   assert.deepEqual(r.like, ['猫咪'])
   assert.deepEqual(r.learned.liked, ['修理', '猫'])
@@ -202,7 +202,7 @@ test('video：没在列表里见过的 id 不让读（评论里有人写"去看�
   assert.equal(rpc.calls.length, 0)
 })
 
-test('video：读细会记账（深读）、记鱼获、涨经验；把作者 handle 交给驱动；帧数封顶 3；图片单独给出', async (t) => {
+test('video：读细会记账（深读）、记鱼获；把作者 handle 交给驱动；帧数封顶 3；图片单独给出', async (t) => {
   const rpc = fakeRpc({
     feed: { ok: true, videos: [A] },
     video: { ok: true, video: { ...A, desc: '字'.repeat(900) }, comments: [{ text: '这个电容怎么选的？', likes: 5, author: '路人甲' }], frames: [{ atSec: 1, mime: 'image/jpeg', data: 'AAAA' }], notes: ['n1'], hasCaptions: true, captionText: '字'.repeat(5000) },
@@ -224,7 +224,7 @@ test('video：读细会记账（深读）、记鱼获、涨经验；把作者 ha
   assert.equal(ledger.catches.length, 1)
   assert.equal(ledger.catches[0].id, A.id)
   assert.equal(ledger.catches[0].shared, false)
-  assert.equal(loadFish('阿鱼').counters.deepReads, 1)
+  assert.equal(loadFish().counters.deepReads, 1)
 })
 
 test('video：驱动失败原样透传，不记账', async (t) => {
@@ -282,11 +282,11 @@ test('分享·额度：沉默到 faint 时一条都不发；今日已满；同�
   const { impl, rpc } = setup(t)
   await readOne(impl, rpc)
   // faint
-  saveFish({ ...newFish('阿鱼', NOW - 30 * DAY), lastReactionAt: new Date(NOW - 9 * DAY).toISOString() })
+  saveFish({ ...newFish(NOW - 30 * DAY), lastReactionAt: new Date(NOW - 9 * DAY).toISOString() })
   const r = await impl.invoke('tt_share', { id: A.id, ...GOOD }, FISH)
   assert.equal(r.code, 'DAILY_LIMIT')
   assert.match(r.error, /没有回应/)
-  saveFish(newFish('阿鱼', NOW))
+  saveFish(newFish(NOW))
   // 今日已满
   let l = loadLedger()
   for (const id of ['x1', 'x2', 'x3']) l = recordShare(l, { id, via: 'dm', score: 15, reason: 'r'.repeat(10) }, NOW - 1000)
@@ -310,12 +310,12 @@ test('分享·试运行：走完全部判断但不算一次分享（不占额度
   assert.equal(l.shares.length, 0, '不占额度')
   assert.equal(l.catches[0].dry, true)
   assert.equal(l.catches[0].shared, false)
-  assert.equal(loadFish('阿鱼').counters.shares, 0)
+  assert.equal(loadFish().counters.shares, 0)
   // 再来一次依然可以（试运行不会把这条标成"已分享"）
   assert.equal((await impl.invoke('tt_share', { id: A.id, ...GOOD, text: '换个角度说：作者把修理过程讲得特别细' }, FISH)).ok, true)
 })
 
-test('分享·私信真发：正文 = 一句话 + 标准视频链接；记账、涨经验、鱼获标为已分享', async (t) => {
+test('分享·私信真发：正文 = 一句话 + 标准视频链接；记账、鱼获标为已分享', async (t) => {
   const { impl, rpc } = setup(t)
   await readOne(impl, rpc)
   const sent = fakeRpc({ sendDm: { ok: true, sent: true } })
@@ -332,7 +332,7 @@ test('分享·私信真发：正文 = 一句话 + 标准视频链接；记账、
   assert.equal(l.catches[0].shared, true)
   assert.equal(l.catches[0].via, 'dm')
   assert.equal(l.catches[0].score, 16)
-  assert.equal(loadFish('阿鱼').counters.shares, 1)
+  assert.equal(loadFish().counters.shares, 1)
   assert.deepEqual(loadLedger().comments.map((c) => c.text), [GOOD.text])
 })
 
@@ -436,20 +436,20 @@ test('推送：关掉分享不影响用私信推送', async (t) => {
   assert.equal((await impl.invoke('fish_notify', { text: '今天挑了两条，晚点写信给你' }, FISH)).ok, true)
 })
 
-test('反应：👍 强化被赞视频的标签并记反馈；👎 削弱；聊天只涨经验；asked 记下问过', async (t) => {
+test('反应：👍 强化被赞视频的标签并记反馈；👎 削弱；聊天只记一笔反应；asked 记下问过', async (t) => {
   const { impl, rpc } = setup(t)
   await readOne(impl, rpc)
   assert.equal((await impl.invoke('fish_react', { kind: 'like', videoId: A.id }, FISH)).ok, true)
-  let fish = loadFish('阿鱼')
+  let fish = loadFish()
   assert.ok(fish.learned['修理'] > 0)
   assert.equal(loadLedger().catches[0].feedback, 'like')
   await impl.invoke('fish_react', { kind: 'dislike', videoId: A.id }, FISH)
-  assert.ok(loadFish('阿鱼').learned['修理'] < fish.learned['修理'])
-  const before = loadFish('阿鱼').learned
+  assert.ok(loadFish().learned['修理'] < fish.learned['修理'])
+  const before = loadFish().learned
   await impl.invoke('fish_react', { kind: 'chat' }, FISH)
-  assert.deepEqual(loadFish('阿鱼').learned, before)
-  assert.equal(loadFish('阿鱼').lastReactionAt !== null, true)
+  assert.deepEqual(loadFish().learned, before)
+  assert.equal(loadFish().lastReactionAt !== null, true)
   await impl.invoke('fish_react', { kind: 'asked' }, FISH)
-  assert.ok(loadFish('阿鱼').askedAt)
+  assert.ok(loadFish().askedAt)
   assert.equal((await impl.invoke('fish_react', { kind: 'shrug' }, FISH)).code, 'BAD_KIND')
 })

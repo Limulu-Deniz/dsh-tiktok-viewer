@@ -29,7 +29,7 @@ test('醒来：投递"你醒了"的提示，占掉窗口名额，记一次醒来
   assert.match(sent[0].text, /你醒了/)
   assert.match(sent[0].text, /tt_status/)
   assert.equal(loadPlan().plan, null, '计划已完成')
-  assert.equal(loadFish('小鱼').counters.wakes, 1)
+  assert.equal(loadFish().counters.wakes, 1)
   clock.t += 30 * 60_000
   await s.tick()
   assert.equal(sent.length, 1, '窗口名额用完，不再叫')
@@ -53,8 +53,8 @@ test('掷到"今天不看"：发的是不看的提示，也记一次（不是醒
   await s.tick()
   assert.match(sent[0].text, /今天不看/)
   assert.doesNotMatch(sent[0].text, /tt_feed/)
-  assert.equal(loadFish('小鱼').counters.skips, 1)
-  assert.equal(loadFish('小鱼').counters.wakes, 0)
+  assert.equal(loadFish().counters.skips, 1)
+  assert.equal(loadFish().counters.wakes, 0)
 })
 
 test('请求保护暂停中：只让鱼整理日记，不叫它去浏览', async (t) => {
@@ -86,7 +86,7 @@ test('投递失败：不占名额，下一轮重试；成功后才算', async (t
   await s.tick()
   assert.equal(sent.length, 0)
   assert.ok(loadPlan().plan, '计划还在')
-  assert.equal(loadFish('小鱼').counters.wakes, 0)
+  assert.equal(loadFish().counters.wakes, 0)
   assert.match(s.status().lastError, /会话投递失败/)
   assert.ok(logs.some((l) => /唤醒失败/.test(l)))
   clock.t += 60_000
@@ -126,7 +126,7 @@ test('重启后计划继续：已排好的时刻不会重新抽签', async (t) =
 test('提示词用的是当下的沉默档位 / 额度 / 人设文件', async (t) => {
   const { s, sent } = rig(t)
   writePersona('# 我是谁\n一条爱看冷知识的鱼')
-  saveFish(react(newFish('小鱼', T0 - 30 * 86_400_000), { kind: 'chat', now: T0 - 5 * 86_400_000 }))
+  saveFish(react(newFish(T0 - 30 * 86_400_000), { kind: 'chat', now: T0 - 5 * 86_400_000 }))
   await s.tick()
   assert.match(sent[0].text, /爱看冷知识/)
   assert.match(sent[0].text, /5 天没有回应你了/)
