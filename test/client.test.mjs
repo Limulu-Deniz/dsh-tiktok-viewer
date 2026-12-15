@@ -343,3 +343,12 @@ test('装配：接不进去 → 撤掉并进去的打算，自己开一项「养
   assert.equal(f.registered[0].id, 'tt-fish')
   assert.equal(f.registered[0].label(), '养鱼·抖音/TikTok')
 })
+
+/* ───────── 推送：机器人地址是凭据，设置页只写不回显 ───────── */
+
+test('推送：页面不读 / 不显示 notify.url；地址走专门的写入接口；输入框是密码型、用完清空', () => {
+  assert.equal(/cfg\.notify\.url|notify\.url\b/.test(SRC), false, '配置里已经没有 url')
+  for (const must of ["'/notify/url'", "'/notify/clear'", "'/notify/test'"]) assert.ok(SRC.includes(must), must)
+  assert.match(SRC, /type: 'password', autoComplete: 'off', placeholder: nt\.urlSet/, '地址输入框是密码型')
+  assert.match(SRC, /if \(r\.ok\) \{ setHookUrl\(''\); setHookSecret\(''\) \}/, '保存成功后清空输入框')
+})

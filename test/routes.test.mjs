@@ -29,7 +29,7 @@ async function serve(t, over = {}) {
     resume: async () => { calls.resume += 1 },
     resolve: async (id, outcome) => { calls.resolve.push([id, outcome]); if (id === 'nope') throw new Error('找不到这个操作 ID') },
   }
-  const routes = createRoutes({ scheduler, rpc, guard, now: () => NOW })
+  const routes = createRoutes({ scheduler, rpc, guard, now: () => NOW, fetchImpl: over.fetchImpl })
   const PREFIX = '/dsh-tt/api'
   const srv = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x')
@@ -64,7 +64,9 @@ test('GET /state：配置、通道、鱼、调度、保护层、鱼获、路径�
   assert.equal(s.catches[0].id, 'v1')
   assert.equal(s.driver.running, true)
   assert.ok(s.paths.data.endsWith('data') && s.paths.config.endsWith('tt-fish.config.json') && s.paths.overrides.endsWith('platform-overrides.json'))
-  assert.ok(!/cookie|password|sessionid|token/i.test(JSON.stringify(s)), '不出现任何凭据字眼')
+  // presets 是写给设置页看的静态说明（里面的示例地址带 access_token= 字样），不是凭据；其余部分一个凭据字眼都不该有
+  const { presets: _presets, ...notifyState } = s.notify
+  assert.ok(!/cookie|password|sessionid|token/i.test(JSON.stringify({ ...s, notify: notifyState })), '不出现任何凭据字眼')
 })
 
 test('GET /state：鱼获按时间倒序、最多 40 条', async (t) => {

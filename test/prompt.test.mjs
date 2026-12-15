@@ -144,7 +144,7 @@ function hookServer(handler) {
 test('推送：webhook 发 JSON，带来源与鱼的名字', async (t) => {
   const { srv, seen, url } = await hookServer((_q, res) => { res.statusCode = 200; res.end('ok') })
   t.after(() => srv.close())
-  const r = await notifyOwner(cfg({ notify: { type: 'webhook', url }, persona: { name: '阿鱼' } }), '今天挑了两条')
+  const r = await notifyOwner(cfg({ notify: { type: 'webhook' }, persona: { name: '阿鱼' } }), '今天挑了两条', { secrets: { url, secret: '' } })
   assert.deepEqual(r, { ok: true, via: 'webhook' })
   const got = JSON.parse(seen[0].body)
   assert.equal(got.text, '今天挑了两条')
@@ -156,10 +156,10 @@ test('推送：webhook 发 JSON，带来源与鱼的名字', async (t) => {
 test('推送：webhook 返回非 2xx / 连不上都不抛错，如实返回失败', async (t) => {
   const { srv, url } = await hookServer((_q, res) => { res.statusCode = 500; res.end() })
   t.after(() => srv.close())
-  const r = await notifyOwner(cfg({ notify: { type: 'webhook', url } }), 'hi')
+  const r = await notifyOwner(cfg({ notify: { type: 'webhook' } }), 'hi', { secrets: { url, secret: '' } })
   assert.equal(r.ok, false)
   assert.equal(r.error, 'HTTP 500')
-  const dead = await notifyOwner(cfg({ notify: { type: 'webhook', url: 'http://127.0.0.1:1/nope' } }), 'hi')
+  const dead = await notifyOwner(cfg({ notify: { type: 'webhook' } }), 'hi', { secrets: { url: 'http://127.0.0.1:1/nope', secret: '' } })
   assert.equal(dead.ok, false)
   assert.ok(dead.error)
 })
@@ -175,7 +175,7 @@ test('推送：none / 空文本 / dm 没有发送器 都是"跳过"而不是报�
 test('推送：超长文本被截断后再发', async (t) => {
   const { srv, seen, url } = await hookServer((_q, res) => { res.statusCode = 204; res.end() })
   t.after(() => srv.close())
-  await notifyOwner(cfg({ notify: { type: 'webhook', url } }), '字'.repeat(5000))
+  await notifyOwner(cfg({ notify: { type: 'webhook' } }), '字'.repeat(5000), { secrets: { url, secret: '' } })
   assert.equal(JSON.parse(seen[0].body).text.length, 1000)
 })
 

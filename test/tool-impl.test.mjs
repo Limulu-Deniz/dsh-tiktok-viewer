@@ -5,6 +5,7 @@ import { createToolImpl, slim } from '../lib/tool-impl.mjs'
 import { writeConfig } from '../lib/config.mjs'
 import { loadLedger, saveLedger, markSeen, recordShare, normalizeLedger } from '../lib/ledger.mjs'
 import { loadFish, saveFish } from '../lib/state.mjs'
+import { writeSecrets } from '../lib/secrets.mjs'
 import { newFish, react } from '../lib/fish.mjs'
 import { readDiary } from '../lib/diary.mjs'
 import douyin from '../driver/platforms/douyin.mjs'
@@ -392,18 +393,21 @@ function hook(t, status = 200) {
 
 test('推送：webhook 发出去并计数；每天最多 3 次；关掉推送就不发', async (t) => {
   const h = await hook(t)
-  const { impl } = setup(t, { cfg: base({ notify: { type: 'webhook', url: h.url } }) })
+  const { impl } = setup(t, { cfg: base({ notify: { type: 'webhook' } }) })
+  writeSecrets({ notify: { url: h.url } })
   for (let i = 0; i < 3; i += 1) assert.equal((await impl.invoke('fish_notify', { text: `第 ${i} 条` }, FISH)).ok, true)
   assert.equal(h.seen.length, 3)
   assert.equal((await impl.invoke('fish_notify', { text: '第 4 条' }, FISH)).code, 'NOTIFY_LIMIT')
   assert.equal(h.seen.length, 3)
-  const off = setup(t, { cfg: base({ notify: { type: 'webhook', url: h.url }, diary: { push: false } }) })
+  const off = setup(t, { cfg: base({ notify: { type: 'webhook' }, diary: { push: false } }) })
+  writeSecrets({ notify: { url: h.url } })
   assert.equal((await off.impl.invoke('fish_notify', { text: 'x' }, FISH)).code, 'PUSH_OFF')
 })
 
 test('推送：webhook 失败不计数（还能再试）', async (t) => {
   const h = await hook(t, 500)
-  const { impl } = setup(t, { cfg: base({ notify: { type: 'webhook', url: h.url } }) })
+  const { impl } = setup(t, { cfg: base({ notify: { type: 'webhook' } }) })
+  writeSecrets({ notify: { url: h.url } })
   const r = await impl.invoke('fish_notify', { text: '一条' }, FISH)
   assert.equal(r.ok, false)
   assert.equal(loadLedger().notifies.length, 0)

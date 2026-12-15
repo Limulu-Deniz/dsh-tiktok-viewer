@@ -108,12 +108,13 @@ test('主页链接：只接受平台官网的 https 链接，并去掉查询串�
   assert.equal(sanitizeConfig({ owner: { profileUrl: '' } }).config.owner.profileUrl, '')
 })
 
-test('webhook 必须是 http(s)；不合法就降级为不推送', () => {
-  const bad = sanitizeConfig({ notify: { type: 'webhook', url: 'file:///etc/passwd' } })
-  assert.equal(bad.config.notify.type, 'none')
-  assert.ok(bad.warnings.some((w) => w.includes('webhook')))
-  const good = sanitizeConfig({ notify: { type: 'webhook', url: 'https://example.com/hook' } })
-  assert.equal(good.config.notify.type, 'webhook')
+test('推送：类型认这几种，不认识的降级为不推送；前缀截断；老的 notify.url 被丢掉（地址是凭据，不进配置）', () => {
+  for (const type of ['none', 'dm', 'wecom', 'feishu', 'dingtalk', 'webhook']) assert.equal(sanitizeConfig({ notify: { type } }).config.notify.type, type)
+  assert.equal(sanitizeConfig({ notify: { type: 'wechat-personal' } }).config.notify.type, 'none')
+  assert.equal(sanitizeConfig({ notify: { type: 'wecom', prefix: '养鱼'.repeat(30) } }).config.notify.prefix.length, 20)
+  const legacy = sanitizeConfig({ notify: { type: 'webhook', url: 'https://example.com/hook?key=SECRET' } }).config
+  assert.deepEqual(legacy.notify, { type: 'webhook', prefix: '' })
+  assert.ok(!JSON.stringify(legacy).includes('SECRET'))
 })
 
 test('会话 id 只保留安全字符', () => {
